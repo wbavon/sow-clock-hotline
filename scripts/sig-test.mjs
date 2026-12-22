@@ -1,0 +1,11 @@
+import WebSocket from "ws";
+import { expectedSignature } from "../src/signature.js";
+const ws1 = new WebSocket("ws://127.0.0.1:8124/ws");
+const r1 = await new Promise(res => { ws1.on("open", ()=>res("open")); ws1.on("error", e=>res("error: "+e.message)); });
+console.log("no-signature upgrade:", r1);
+const sig = expectedSignature("testtoken", "wss://localhost/ws", {});
+const ws2 = new WebSocket("ws://127.0.0.1:8124/ws", {headers: {"X-Twilio-Signature": sig}});
+const r2 = await new Promise(res => { ws2.on("open", ()=>res("open")); ws2.on("error", e=>res("error: "+e.message)); });
+console.log("with-signature upgrade:", r2);
+ws2.close();
+process.exit(0);
