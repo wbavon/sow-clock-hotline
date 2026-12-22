@@ -82,6 +82,13 @@ come from a tool is what makes the call trustworthy.
 More crops; a per-crop frost-date override; SMS follow-up with the calendar; remembering a
 caller's plan between calls.
 
+## Testing access (for judges)
+
+- Dial the Twilio number: **TBD — fill in after buying it**
+- Or open the hosted **Call me** page (https://<tunnel>/call): type a number and Twilio places the
+  outbound call with the same Conversation Relay agent. No login required.
+- Code: https://github.com/wbavon/sow-clock-hotline (MIT)
+
 ## Built with
 
 twilio, conversation-relay, node.js, javascript, open-meteo, era5, websockets, llm, deepseek
