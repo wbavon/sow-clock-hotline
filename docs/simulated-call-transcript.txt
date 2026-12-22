@@ -1,0 +1,16 @@
+CALLER: I garden in Beijing 
+TOOLS: lookup_frost 
+AGENT: The median last spring frost in Beijing is March twenty-sixth, with most years falling between March twenty-second and April first. First autumn frost comes around November fourth, so you get about two hundred nineteen frost-free days. What do you want to grow? 
+
+CALLER: I want to grow tomatoes 
+TOOLS: planting_dates 
+AGENT: For tomatoes in Beijing, start seeds indoors between January twenty-ninth and February twelfth. Plant them out between April second and April ninth, and you'll harvest from June first. Want me to put tomatoes on your plan? 
+
+CALLER: Add tomato to my plan 
+TOOLS: add_to_plan 
+AGENT: Tomatoes are on your plan. Anything else you'd like to grow, or should I check what's coming up in the next two weeks? 
+
+CALLER: What is due in the next two weeks? 
+TOOLS: list_plan 
+AGENT: Nothing is due in the next two weeks. Your tomato seed starting window opens January twenty-ninth, so you've got about five weeks before anything needs doing. 
+
