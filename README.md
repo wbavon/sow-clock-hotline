@@ -43,6 +43,7 @@ Caller ──phone── Twilio Voice ──<ConversationRelay>── WebSocket 
 | `tests/hotline.test.mjs` | unit tests (no network) |
 | `docs/architecture.md`, `docs/architecture.svg` | architecture write-up and diagram |
 | `docs/DEVPOST.md` | Devpost submission copy |
+| `docs/TESTING.md` | what judges should try, by phone or by the hosted trigger |
 
 ## Run it locally
 
