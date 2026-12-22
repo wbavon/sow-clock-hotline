@@ -1,0 +1,80 @@
+// Unit tests that need no network: crop matching, tool results, and the
+// expression of the frost maths the hotline shares with Sow Clock.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { matchCrop, seasonYear, frostSummary } from "../src/frost.js";
+import { CallSession, CROP_NAMES, TOOL_DEFS, SYSTEM_PROMPT } from "../src/agent.js";
+import { analyseFrost, scheduleFor, findCrop } from "../src/garden.js";
+
+test("the system prompt names every crop the hotline knows", () => {
+  for (const name of CROP_NAMES.split(", ")) assert.ok(SYSTEM_PROMPT.includes(name), name);
+  assert.equal(TOOL_DEFS.length, 5);
+  assert.deepEqual(TOOL_DEFS.map((t) => t.function.name), ["lookup_frost", "planting_dates", "add_to_plan", "remove_from_plan", "list_plan"]);
+});
+
+test("matchCrop understands plurals and ids", () => {
+  assert.equal(matchCrop("tomatoes").id, "tomato");
+  assert.equal(matchCrop("Tomato").id, "tomato");
+  assert.equal(matchCrop("sweet corn").id, "sweet-corn");
+  assert.equal(matchCrop("carrots").id, "carrot");
+  assert.equal(matchCrop("unicorns"), null);
+  assert.equal(matchCrop(""), null);
+});
+
+test("a synthetic ten-year series gives a median last frost and a range", () => {
+  const dates = []; const tmin = [];
+  for (let y = 2015; y <= 2024; y += 1) {
+    for (let m = 1; m <= 12; m += 1) {
+      for (let d = 1; d <= 28; d += 1) {
+        const iso = y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+        dates.push(iso);
+        // one frost near the end of March, a first one in November
+        const frost = (m === 3 && d === 28) || (m === 11 && d === 15);
+        tmin.push(frost ? -1 : 10);
+      }
+    }
+  }
+  const a = analyseFrost(dates, tmin, 39.9);
+  assert.equal(a.lastFrost.median.text, "Mar 28");
+  assert.equal(a.lastFrost.p10.text, "Mar 28");
+  assert.equal(a.firstFrost.median.text, "Nov 15");
+  assert.equal(a.lastFrost.years, 10);
+  assert.ok(a.frostFreeDays.median > 200);
+});
+
+test("planting dates hang off the median frost date", () => {
+  const a = analyseFrost(["2020-03-28", "2020-11-15"], [-1, -1], 39.9);
+  const crop = findCrop("tomato");
+  const s = scheduleFor(crop, a.lastFrost, 2027);
+  assert.equal(s.steps[0].step, "Start indoors");
+  assert.equal(s.steps[0].from, "2027-02-01");
+  assert.equal(s.steps.at(-1).step, "Harvest from");
+});
+
+test("seasonYear rolls to next year after the median frost has passed", () => {
+  const a = { lastFrost: { median: { month: 3, day: 26 } } };
+  assert.equal(seasonYear(a, new Date(2026, 11, 21)), 2027);
+  assert.equal(seasonYear(a, new Date(2027, 0, 10)), 2027);
+});
+
+test("tools refuse planting dates before a place is looked up", async () => {
+  const session = new CallSession(new Date(2026, 11, 21));
+  const res = await session.runTool("planting_dates", { crop: "tomato" });
+  assert.equal(res.ok, false);
+  assert.match(res.error, /No place/);
+});
+
+test("add, list and remove work on the session plan", async () => {
+  const session = new CallSession(new Date(2026, 11, 21));
+  // Drive the plan without calling the network: give the session a place and frost.
+  session.place = { name: "Beijing" };
+  session.analysis = { lastFrost: { median: { month: 3, day: 26, text: "Mar 26" } }, firstFrost: {}, frostFreeDays: null };
+  await session.runTool("add_to_plan", { crop: "tomato" });
+  const listed = await session.runTool("list_plan", {});
+  assert.equal(listed.ok, true);
+  assert.equal(listed.plan.length, 1);
+  assert.equal(listed.plan[0].crop, "Tomato");
+  await session.runTool("remove_from_plan", { crop: "tomatoes" });
+  const after = await session.runTool("list_plan", {});
+  assert.equal(after.plan.length, 0);
+});
