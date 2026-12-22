@@ -11,6 +11,7 @@
 import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { CallSession, respond, CROP_NAMES, CROPS } from "./agent.js";
+import { validSignature } from "./signature.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.PUBLIC_HOST || "";
@@ -23,6 +24,15 @@ export function twimlFor(host) {
     "<Response><Connect><ConversationRelay url=\"" + ws + "\" welcomeGreeting=\"" + WELCOME.replace(/"/g, "&quot;") + "\" " +
     'language="en-US" ttsProvider="google" voice="en-US-Journey-O" transcriptionProvider="google" speechModel="long" ' +
     'interruptible="speech" turnDetection="true" /></Connect></Response>';
+}
+
+// Twilio signs the URL it was configured with (wss:// for the socket, https:// for
+// the webhook). We accept any of the equivalent scheme spellings of the same host.
+function signatureOk(headers, signature, host, path, params) {
+  const token = process.env.TWILIO_AUTH_TOKEN;
+  if (!token) return true;
+  if (!signature) return false;
+  return ["https", "http", "wss", "ws"].some((proto) => validSignature(token, signature, proto + "://" + host + path, params));
 }
 
 function json(res, code, body) {
@@ -48,7 +58,11 @@ const httpServer = createServer(async (req, res) => {
 
 const wss = new WebSocketServer({ noServer: true });
 httpServer.on("upgrade", (req, socket, head) => {
-  if (!req.url.startsWith("/ws")) { socket.destroy(); return; }
+  const path = String(req.url || "").split("?")[0];
+  if (path !== "/ws") { socket.destroy(); return; }
+  const host = HOST || String(req.headers.host || "");
+  const ok = signatureOk(req.headers, req.headers["x-twilio-signature"], host, "/ws", {});
+  if (!ok) { console.warn("rejected WebSocket upgrade: bad X-Twilio-Signature"); socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n"); socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, req));
 });
 

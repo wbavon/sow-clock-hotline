@@ -32,9 +32,12 @@ Caller ──phone── Twilio Voice ──<ConversationRelay>── WebSocket 
 | `src/agent.js` | system prompt, tool definitions, `CallSession`, the tool loop |
 | `src/frost.js` | Open-Meteo lookups, frost summary, crop-name matching, season year |
 | `src/garden.js` | pure frost statistics and 19-crop catalog (from the Sow Clock web page) |
+| `src/signature.js` | optional X-Twilio-Signature verification |
 | `src/simulate.js` | talk to the agent in a terminal, no Twilio needed |
 | `scripts/ws-smoke.mjs` | sends Conversation Relay–shaped WebSocket messages and checks the replies |
 | `tests/hotline.test.mjs` | unit tests (no network) |
+| `docs/architecture.md`, `docs/architecture.svg` | architecture write-up and diagram |
+| `docs/DEVPOST.md` | Devpost submission copy |
 
 ## Run it locally
 
@@ -91,7 +94,10 @@ The system prompt tells the model to read dates naturally ("March twenty-sixth")
 ## Security notes
 
 - No secrets are committed. `.env*` is ignored.
-- If you want to verify `X-Twilio-Signature` on the WebSocket handshake, validate `req.headers["x-twilio-signature"]` with your auth token and `wss://<host>/ws` before accepting the upgrade.
+- Set `TWILIO_AUTH_TOKEN` and the `/ws` upgrade requires a valid `X-Twilio-Signature` header
+  (HMAC-SHA1 over the URL plus sorted params, the same scheme as twilio-node). `src/signature.js`
+  has the verifier and `tests/hotline.test.mjs` the tests. Without the variable the check is off
+  so local development works.
 - The /twiml endpoint is public by design; it only returns static TwiML.
 
 ## License

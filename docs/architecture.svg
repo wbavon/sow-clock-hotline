@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="980" viewBox="0 0 1000 980" font-family="Helvetica, Arial, sans-serif">
+  <rect width="1000" height="980" fill="#ffffff"/>
+  <text x="500" y="42" text-anchor="middle" font-size="26" font-weight="700" fill="#1d3a26">Sow Clock Hotline — Twilio Conversation Relay voice agent</text>
+
+  <rect x="380" y="62" width="240" height="54" rx="10" fill="#e8f1ea" stroke="#4a7c59"/>
+  <text x="500" y="88" text-anchor="middle" font-size="15" font-weight="700" fill="#1d3a26">Caller dials Twilio number</text>
+  <text x="500" y="106" text-anchor="middle" font-size="12" fill="#4a7c59">PSTN / mobile phone</text>
+
+  <line x1="500" y1="116" x2="500" y2="150" stroke="#4a7c59" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="330" y="150" width="340" height="58" rx="10" fill="#eef2fc" stroke="#5a6fa8"/>
+  <text x="500" y="174" text-anchor="middle" font-size="15" font-weight="700" fill="#243a5e">Twilio Voice + Conversation Relay</text>
+  <text x="500" y="193" text-anchor="middle" font-size="12" fill="#5a6fa8">STT · TTS · turn-taking · interruptions</text>
+
+  <line x1="500" y1="208" x2="500" y2="240" stroke="#5a6fa8" stroke-width="2" marker-end="url(#a)"/>
+  <text x="512" y="230" font-size="11" fill="#5a6fa8">POST /twiml → &lt;Connect&gt;&lt;ConversationRelay url="wss://…/ws"…&gt;</text>
+
+  <rect x="230" y="240" width="540" height="148" rx="12" fill="#f7faf7" stroke="#4a7c59" stroke-width="1.5"/>
+  <text x="500" y="268" text-anchor="middle" font-size="16" font-weight="700" fill="#1d3a26">src/server.js — HTTP + WebSocket</text>
+  <text x="260" y="296" font-size="13" fill="#333">GET /healthz → {ok:true, crops:19}</text>
+  <text x="260" y="318" font-size="13" fill="#333">POST /twiml → TwiML (wss://&lt;host&gt;/ws, en-US, Google Journey-O)</text>
+  <text x="260" y="340" font-size="13" fill="#333">WS /ws ← setup · prompt · interrupt      → {"type":"text","token":…,"last":true}</text>
+  <text x="260" y="362" font-size="13" fill="#333">optional: TWILIO_AUTH_TOKEN → X-Twilio-Signature checked</text>
+
+  <line x1="500" y1="388" x2="500" y2="420" stroke="#4a7c59" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="230" y="420" width="540" height="160" rx="12" fill="#fffaf0" stroke="#b08948" stroke-width="1.5"/>
+  <text x="500" y="448" text-anchor="middle" font-size="16" font-weight="700" fill="#5b4218">src/agent.js — CallSession + LLM tool loop</text>
+  <text x="260" y="474" font-size="13" fill="#333">history · place · frost analysis · plan   (one per callSid)</text>
+  <text x="260" y="496" font-size="13" fill="#333">OpenAI-compatible chat.completions + function calling</text>
+  <text x="260" y="518" font-size="13" fill="#333">lookup_frost · planting_dates · add_to_plan · remove_from_plan · list_plan</text>
+  <text x="260" y="540" font-size="13" fill="#333">system prompt: every date from a tool result — never invent dates</text>
+  <text x="260" y="562" font-size="13" fill="#333">models default: DeepSeek V4.1 via TokenHub (LLM_BASE_URL override)</text>
+
+  <line x1="500" y1="580" x2="500" y2="612" stroke="#b08948" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="230" y="612" width="540" height="104" rx="12" fill="#eef7f5" stroke="#3d8479" stroke-width="1.5"/>
+  <text x="500" y="640" text-anchor="middle" font-size="16" font-weight="700" fill="#1e4a44">src/frost.js — Open-Meteo</text>
+  <text x="260" y="666" font-size="13" fill="#333">geocoding: name → lat/lon · archive: 10 years ERA5 daily temperature_2m_min</text>
+  <text x="260" y="688" font-size="13" fill="#333">matchCrop("tomatoes") → tomato · seasonYear · frostSummary</text>
+
+  <line x1="500" y1="716" x2="500" y2="748" stroke="#3d8479" stroke-width="2" marker-end="url(#a)"/>
+
+  <rect x="230" y="748" width="540" height="120" rx="12" fill="#f1ecf7" stroke="#7255a3" stroke-width="1.5"/>
+  <text x="500" y="776" text-anchor="middle" font-size="16" font-weight="700" fill="#3d2860">src/garden.js — pure frost maths (from Sow Clock)</text>
+  <text x="260" y="802" font-size="13" fill="#333">analyseFrost → median last spring frost · 10th–90th percentile range</text>
+  <text x="260" y="824" font-size="13" fill="#333">first autumn frost · frost-free days · year-by-year rows</text>
+  <text x="260" y="846" font-size="13" fill="#333">19 crops · scheduleFor → start indoors / plant out / direct sow / harvest from</text>
+
+  <text x="500" y="910" text-anchor="middle" font-size="13" fill="#666">Example: Beijing → median last spring frost March 26 (range Mar 22 – Apr 1) → tomato: indoors Jan 29–Feb 12, plant out Apr 2–9</text>
+  <text x="500" y="940" text-anchor="middle" font-size="12" fill="#888">github.com/wbavon/sow-clock-hotline · MIT</text>
+
+  <defs>
+    <marker id="a" markerWidth="10" markerHeight="8" refX="8" refY="4" orient="auto">
+      <path d="M0,0 L10,4 L0,8 z" fill="#4a7c59"/>
+    </marker>
+  </defs>
+</svg>

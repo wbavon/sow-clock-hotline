@@ -78,3 +78,14 @@ test("add, list and remove work on the session plan", async () => {
   const after = await session.runTool("list_plan", {});
   assert.equal(after.plan.length, 0);
 });
+
+import { expectedSignature, validSignature, signingInput } from "../src/signature.js";
+
+test("Twilio signature signs url plus sorted params", () => {
+  assert.equal(signingInput("https://example.com/twiml", { b: "2", a: "1" }), "https://example.com/twiml" + "a1b2");
+  const sig = expectedSignature("token", "https://example.com/twiml", { a: "1" });
+  assert.equal(validSignature("token", sig, "https://example.com/twiml", { a: "1" }), true);
+  assert.equal(validSignature("token", sig, "https://example.com/twiml", { a: "2" }), false);
+  assert.equal(validSignature("", sig, "https://example.com/twiml", { a: "1" }), false);
+  assert.equal(validSignature("token", "bogus", "https://example.com/twiml", { a: "1" }), false);
+});
