@@ -89,3 +89,41 @@ test("Twilio signature signs url plus sorted params", () => {
   assert.equal(validSignature("", sig, "https://example.com/twiml", { a: "1" }), false);
   assert.equal(validSignature("token", "bogus", "https://example.com/twiml", { a: "1" }), false);
 });
+
+import { normalizePhone, placeCall, callPage, parseForm } from "../src/outbound.js";
+
+test("normalizePhone accepts international formats and rejects junk", () => {
+  assert.equal(normalizePhone("+1 555 123 4567"), "+15551234567");
+  assert.equal(normalizePhone("+86 138 1106 1162"), "+8613811061162");
+  assert.equal(normalizePhone("12345"), null);
+  assert.equal(normalizePhone("call me"), null);
+  assert.equal(normalizePhone(""), null);
+});
+
+test("placeCall posts To/From/Url to the Calls endpoint and parses the SID", async () => {
+  let seen = null;
+  const fakeFetch = async (url, init) => { seen = { url, init }; return { ok: true, status: 201, async json() { return { sid: "CA123", status: "queued" }; } }; };
+  const r = await placeCall({ to: "+15551234567", from: "+15557654321", url: "https://x/twiml", accountSid: "ACabc", authToken: "tok", fetchImpl: fakeFetch });
+  assert.equal(r.ok, true); assert.equal(r.sid, "CA123");
+  assert.match(seen.url, /Accounts\/ACabc\/Calls\.json$/);
+  assert.equal(seen.init.method, "POST");
+  assert.equal(seen.init.body.get("To"), "+15551234567");
+  assert.equal(seen.init.body.get("From"), "+15557654321");
+  assert.equal(seen.init.body.get("Url"), "https://x/twiml");
+  assert.equal(seen.init.headers.Authorization, "Basic " + Buffer.from("ACabc:tok").toString("base64"));
+});
+
+test("placeCall reports missing credentials and API errors", async () => {
+  const a = await placeCall({ to: "+15551234567", from: "+15557654321", url: "https://x/twiml" });
+  assert.equal(a.ok, false); assert.match(a.error, /credentials/);
+  const fakeFetch = async () => ({ ok: false, status: 400, async json() { return { message: "bad number", code: 21211 }; } });
+  const b = await placeCall({ to: "+15551234567", from: "+15557654321", url: "https://x/twiml", accountSid: "AC", authToken: "t", fetchImpl: fakeFetch });
+  assert.equal(b.ok, false); assert.match(b.error, /bad number/);
+});
+
+test("callPage escapes input and form parsing reads the 'to' field", () => {
+  const html = callPage({ error: "<b>bad</b>", defaults: { to: '"><script>' } });
+  assert.ok(!html.includes("<script>"));
+  assert.ok(html.includes("&lt;b&gt;"));
+  assert.deepEqual(parseForm("to=%2B15551234567&x=1"), { to: "+15551234567", x: "1" });
+});

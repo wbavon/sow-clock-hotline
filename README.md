@@ -33,6 +33,7 @@ Caller ──phone── Twilio Voice ──<ConversationRelay>── WebSocket 
 | `src/frost.js` | Open-Meteo lookups, frost summary, crop-name matching, season year |
 | `src/garden.js` | pure frost statistics and 19-crop catalog (from the Sow Clock web page) |
 | `src/signature.js` | optional X-Twilio-Signature verification |
+| `src/outbound.js` | the `/call` "call me" trigger page (Twilio REST Calls API) |
 | `src/simulate.js` | talk to the agent in a terminal, no Twilio needed |
 | `scripts/ws-smoke.mjs` | sends Conversation Relay–shaped WebSocket messages and checks the replies |
 | `tests/hotline.test.mjs` | unit tests (no network) |
@@ -66,6 +67,18 @@ PUBLIC_HOST=abcd-1234.ngrok.app PORT=8080 npm start
 
 `GET /healthz` returns `{"ok":true,"crops":19}`.
 
+### Call me (outbound trigger)
+
+Judges can also start a call from a web link instead of dialling: open `/call`, type a phone
+number and press Call me. The server posts `To`/`From`/`Url` to Twilio's Calls API (HTTP Basic
+with the account SID and auth token) and the same Conversation Relay TwiML answers. This needs
+`TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_FROM_NUMBER` in the environment and the
+`/twiml` URL must be reachable from Twilio (the tunnel host).
+
+```bash
+curl -s http://localhost:8080/call
+```
+
 ### Environment
 
 | variable | default | meaning |
@@ -75,6 +88,9 @@ PUBLIC_HOST=abcd-1234.ngrok.app PORT=8080 npm start
 | `LLM_BASE_URL` | https://tokenhub.baai.ac.cn/v1 | OpenAI-compatible base URL |
 | `LLM_MODEL` | deepseek-v4.1-flash | model id |
 | `LLM_API_KEY` | `TOKENHUB_API_KEY` | API key |
+| `TWILIO_ACCOUNT_SID` | — | needed only for the `/call` outbound trigger |
+| `TWILIO_AUTH_TOKEN` | — | needed for `/call` and for X-Twilio-Signature checks |
+| `TWILIO_FROM_NUMBER` | — | the Twilio number that places outbound calls |
 
 ## What the agent says
 

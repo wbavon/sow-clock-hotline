@@ -12,6 +12,7 @@ import { createServer } from "node:http";
 import { WebSocketServer } from "ws";
 import { CallSession, respond, CROP_NAMES, CROPS } from "./agent.js";
 import { validSignature } from "./signature.js";
+import { placeCall, callPage, parseForm } from "./outbound.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.PUBLIC_HOST || "";
@@ -51,6 +52,29 @@ const httpServer = createServer(async (req, res) => {
     const host = HOST || String(req.headers.host || "").replace(/:\d+$/, "");
     res.writeHead(200, { "content-type": "text/xml; charset=utf-8" });
     res.end(twimlFor(host));
+    return;
+  }
+  if (req.method === "GET" && req.url === "/call") {
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(callPage({ from: process.env.TWILIO_FROM_NUMBER || "" }));
+    return;
+  }
+  if (req.method === "POST" && req.url === "/call") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    const form = parseForm(body);
+    const host = HOST || String(req.headers.host || "").replace(/:\d+$/, "");
+    const result = await placeCall({
+      to: form.to, from: process.env.TWILIO_FROM_NUMBER, url: "https://" + host + "/twiml",
+      accountSid: process.env.TWILIO_ACCOUNT_SID, authToken: process.env.TWILIO_AUTH_TOKEN,
+    });
+    res.writeHead(result.ok ? 200 : 400, { "content-type": "text/html; charset=utf-8" });
+    res.end(callPage({
+      message: result.ok ? "Calling you now — answer your phone." : "",
+      error: result.ok ? "" : result.error,
+      from: process.env.TWILIO_FROM_NUMBER || "",
+      defaults: { to: form.to || "" },
+    }));
     return;
   }
   json(res, 404, { ok: false, error: "not found" });
