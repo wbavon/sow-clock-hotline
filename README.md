@@ -20,6 +20,7 @@ Caller ──phone── Twilio Voice ──<ConversationRelay>── WebSocket 
 ```
 
 - **Twilio Conversation Relay** does speech recognition, text-to-speech and turn-taking; the call arrives as JSON `setup` / `prompt` / `interrupt` messages on `/ws`, and we reply with `text` tokens.
+- **Call resilience.** The TwiML sets `turnDetection="true"`, `interruptible="speech"`, `echoPromptFiltering="true"` (the agent does not answer its own voice) and `applicationReconnect="true"`. On reconnect Conversation Relay sends a `setup` with the same `sessionId` and `connectionType="reconnect"`; the server looks the session up by `sessionId`, so the place, frost analysis and plan are kept. A silence timer sends "Are you still there?" after 20 s of no caller speech (Conversation Relay sends no prompt when nobody talks).
 - **`src/agent.js`** is a tool-using LLM (OpenAI-compatible chat completions — tested with DeepSeek V4.1 via TokenHub; works with any endpoint that takes the same shape). Five tools: `lookup_frost`, `planting_dates`, `add_to_plan`, `remove_from_plan`, `list_plan`. The system prompt forbids saying any date that did not come from a tool result.
 - **`src/frost.js`** calls Open-Meteo geocoding and the ERA5 archive (ten complete years of daily `temperature_2m_min`), then hands the series to `src/garden.js`, the pure frost-date maths and crop catalog shared with the Sow Clock web page.
 - Tool results are recorded on a per-call `CallSession`: the place, the frost analysis and the plan. No database.
@@ -32,10 +33,13 @@ Caller ──phone── Twilio Voice ──<ConversationRelay>── WebSocket 
 | `src/agent.js` | system prompt, tool definitions, `CallSession`, the tool loop |
 | `src/frost.js` | Open-Meteo lookups, frost summary, crop-name matching, season year |
 | `src/garden.js` | pure frost statistics and 19-crop catalog (from the Sow Clock web page) |
+| `src/twiml.js` | the ConversationRelay TwiML (attributes and welcome greeting) |
 | `src/signature.js` | optional X-Twilio-Signature verification |
 | `src/outbound.js` | the `/call` "call me" trigger page (Twilio REST Calls API) |
 | `src/simulate.js` | talk to the agent in a terminal, no Twilio needed |
 | `scripts/ws-smoke.mjs` | sends Conversation Relay–shaped WebSocket messages and checks the replies |
+| `scripts/reconnect-smoke.mjs` | reconnect with the same sessionId keeps the place |
+| `scripts/silence-smoke.mjs` | the "are you still there?" timer fires |
 | `tests/hotline.test.mjs` | unit tests (no network) |
 | `docs/architecture.md`, `docs/architecture.svg` | architecture write-up and diagram |
 | `docs/DEVPOST.md` | Devpost submission copy |

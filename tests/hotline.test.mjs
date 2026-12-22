@@ -127,3 +127,22 @@ test("callPage escapes input and form parsing reads the 'to' field", () => {
   assert.ok(html.includes("&lt;b&gt;"));
   assert.deepEqual(parseForm("to=%2B15551234567&x=1"), { to: "+15551234567", x: "1" });
 });
+
+import { twimlFor, WELCOME } from "../src/twiml.js";
+
+test("the TwiML wires Conversation Relay with reconnect, echo filtering and turn detection", () => {
+  const xml = twimlFor("abc.example");
+  assert.match(xml, /<Connect>/);
+  assert.match(xml, /<ConversationRelay url="wss:\/\/abc\.example\/ws"/);
+  assert.match(xml, /welcomeGreeting="Hi, this is Sow Clock/);
+  assert.match(xml, /language="en-US"/);
+  assert.match(xml, /ttsProvider="google" voice="en-US-Journey-O"/);
+  assert.match(xml, /transcriptionProvider="google" speechModel="long"/);
+  assert.match(xml, /turnDetection="true"/);
+  assert.match(xml, /applicationReconnect="true"/);
+  assert.match(xml, /echoPromptFiltering="true"/);
+  assert.match(xml, /interruptible="speech"/);
+  assert.ok(WELCOME.includes("last frost"));
+  // No unsafe interpolation: a quote in the greeting would be escaped.
+  assert.ok(!xml.includes('""'));
+});

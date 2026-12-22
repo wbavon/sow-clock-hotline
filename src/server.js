@@ -13,19 +13,13 @@ import { WebSocketServer } from "ws";
 import { CallSession, respond, CROP_NAMES, CROPS } from "./agent.js";
 import { validSignature } from "./signature.js";
 import { placeCall, callPage, parseForm } from "./outbound.js";
+import { twimlFor, WELCOME } from "./twiml.js";
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.PUBLIC_HOST || "";
-const WELCOME = "Hi, this is Sow Clock. Tell me the town you garden in, and I will tell you your last frost date and what to plant when.";
-const sessions = new Map(); // callSid -> CallSession
-
-export function twimlFor(host) {
-  const ws = "wss://" + host + "/ws";
-  return '<?xml version="1.0" encoding="UTF-8"?>' +
-    "<Response><Connect><ConversationRelay url=\"" + ws + "\" welcomeGreeting=\"" + WELCOME.replace(/"/g, "&quot;") + "\" " +
-    'language="en-US" ttsProvider="google" voice="en-US-Journey-O" transcriptionProvider="google" speechModel="long" ' +
-    'interruptible="speech" turnDetection="true" /></Connect></Response>';
-}
+const sessions = new Map(); // sessionId (or callSid) -> { session, lastSeen }
+const SILENCE_MS = Number(process.env.SILENCE_MS || 20000);
+const SILENCE_PROMPT = "Are you still there? Tell me a town when you are ready.";
 
 // Twilio signs the URL it was configured with (wss:// for the socket, https:// for
 // the webhook). We accept any of the equivalent scheme spellings of the same host.
@@ -92,34 +86,55 @@ httpServer.on("upgrade", (req, socket, head) => {
 
 wss.on("connection", (ws) => {
   let session = null;
+  let sessionKey = null;
   let echo = "";
+  let silenceTimer = null;
+
+  const send = (obj) => { try { ws.send(JSON.stringify(obj)); } catch {} };
+  const stopSilence = () => { if (silenceTimer) { clearTimeout(silenceTimer); silenceTimer = null; } };
+  const startSilence = () => {
+    stopSilence();
+    silenceTimer = setTimeout(() => {
+      silenceTimer = null;
+      if (ws.readyState === 1) { console.log("silence -> prompting caller"); send({ type: "text", token: SILENCE_PROMPT, last: true, interruptible: true }); startSilence(); }
+    }, SILENCE_MS);
+    if (silenceTimer.unref) silenceTimer.unref();
+  };
 
   ws.on("message", async (raw) => {
     let msg;
     try { msg = JSON.parse(String(raw)); } catch { return; }
     if (msg.type === "setup") {
-      session = new CallSession();
-      sessions.set(msg.callSid || "unknown", session);
-      console.log("setup", msg.callSid, msg.from, "->", msg.to);
+      // applicationReconnect: a reconnect sends the same sessionId. Reuse the session.
+      sessionKey = msg.sessionId || msg.callSid || "unknown";
+      let entry = sessions.get(sessionKey);
+      if (!entry || msg.connectionType !== "reconnect") entry = { session: new CallSession(), lastSeen: Date.now() };
+      session = entry.session; entry.lastSeen = Date.now();
+      sessions.set(sessionKey, entry);
+      console.log("setup", msg.callSid, msg.connectionType || "initial", sessionKey, msg.from, "->", msg.to);
+      startSilence();
       return;
     }
-    if (msg.type === "interrupt") { echo = msg.utteranceUntilInterrupt || ""; return; }
+    if (msg.type === "interrupt") { echo = msg.utteranceUntilInterrupt || ""; stopSilence(); return; }
     if (msg.type !== "prompt") return;
     const text = String(msg.voicePrompt || "").trim();
     if (!text) return;
     if (msg.last === false) return; // wait for the end of the caller's turn
+    stopSilence();
     if (!session) session = new CallSession();
     try {
       const { reply, toolLog } = await respond(session, text);
       console.log("caller:", text, "| tools:", toolLog.map((t) => t.name).join(","), "| reply:", reply.slice(0, 120));
-      ws.send(JSON.stringify({ type: "text", token: reply, last: true, interruptible: true }));
+      send({ type: "text", token: reply, last: true, interruptible: true });
+      startSilence();
     } catch (err) {
       console.error("respond error", err.message);
-      ws.send(JSON.stringify({ type: "text", token: "Sorry, I could not look that up just now. Could you try again?", last: true, interruptible: true }));
+      send({ type: "text", token: "Sorry, I could not look that up just now. Could you try again?", last: true, interruptible: true });
+      startSilence();
     }
   });
 
-  ws.on("close", () => { console.log("socket closed"); });
+  ws.on("close", () => { stopSilence(); console.log("socket closed", sessionKey || ""); });
   ws.on("error", () => {});
 });
 
