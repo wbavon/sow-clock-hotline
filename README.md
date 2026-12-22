@@ -106,6 +106,14 @@ The system prompt tells the model to read dates naturally ("March twenty-sixth")
 > **Caller:** I want to grow tomatoes
 > **Agent:** For tomatoes in Beijing, start the seed indoors between January twenty-ninth and February twelfth, then plant out between April second and April ninth, once the frost risk has passed. You can expect to harvest from about June first. Want me to put tomatoes on your plan?
 
+## Fallback demo clip
+
+`media/tw-demo-fallback.mp4` (109 s, 1280×800, no narration) is a captioned terminal simulation
+of the same agent: four turns from `src/simulate.js` with the tool name and the model reply on
+screen, plus the architecture diagram. It is **not** the final demo video — the rules require
+footage of the live call and a Twilio phone number — but it lets a reviewer see the conversation
+without dialling and is useful as a storyboard for the final recording.
+
 ## Limits
 
 - A place with no Open-Meteo geocoding match is reported plainly; the prompt asks for a nearby larger town rather than guessing.
